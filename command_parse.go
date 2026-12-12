@@ -98,7 +98,11 @@ func (cmd *Command) parseFlags(args Args) (Args, error) {
 		if firstArg == "--" {
 			// In shell completion mode, preserve "--" so that completion can detect
 			// when the user is completing "--" itself vs. completing after "--"
-			if cmd.Root().shellCompletion {
+			//
+			// With a DefaultCommand the remaining args are handed to that command,
+			// which parses them again; the "--" is kept so that they are not
+			// treated as flags there (fixes #2566).
+			if cmd.Root().shellCompletion || cmd.DefaultCommand != "" {
 				posArgs = append(posArgs, firstArg)
 			}
 			posArgs = append(posArgs, rargs[1:]...)

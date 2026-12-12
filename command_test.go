@@ -1149,6 +1149,46 @@ func TestCommand_RunDefaultCommandUnknownNameDoesNotRewriteArgs(t *testing.T) {
 	assert.Equal(t, []string{"world"}, gotArgs.Slice())
 }
 
+func TestCommand_RunDefaultCommandDoubleDash(t *testing.T) {
+	var gotArgs Args
+	var force bool
+	newCmd := func() *Command {
+		return &Command{
+			Name:           "app",
+			DefaultCommand: "rm",
+			Commands: []*Command{
+				{
+					Name:  "rm",
+					Flags: []Flag{&BoolFlag{Name: "force"}},
+					Action: func(_ context.Context, c *Command) error {
+						gotArgs = c.Args()
+						force = c.Bool("force")
+						return nil
+					},
+				},
+			},
+		}
+	}
+
+	// args after "--" are positional args of the default command, not flags
+	gotArgs, force = nil, false
+	assert.NoError(t, newCmd().Run(buildTestContext(t), []string{"app", "--", "--force"}))
+	assert.False(t, force)
+	assert.Equal(t, []string{"--force"}, gotArgs.Slice())
+
+	// the same holds when a flag of the default command comes before "--"
+	gotArgs, force = nil, false
+	assert.NoError(t, newCmd().Run(buildTestContext(t), []string{"app", "--force", "--", "--other"}))
+	assert.True(t, force)
+	assert.Equal(t, []string{"--other"}, gotArgs.Slice())
+
+	// and when the default command is named explicitly
+	gotArgs, force = nil, false
+	assert.NoError(t, newCmd().Run(buildTestContext(t), []string{"app", "rm", "--", "--force"}))
+	assert.False(t, force)
+	assert.Equal(t, []string{"--force"}, gotArgs.Slice())
+}
+
 var defaultCommandSubCommandTests = []struct {
 	cmdName        string
 	subCmd         string
